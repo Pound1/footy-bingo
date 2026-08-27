@@ -4,626 +4,156 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Footy Bingo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
 <style>
   /* ============================================================
-     THEME / LAYOUT
+     DESIGN TOKENS — from design_handoff_footy_bingo_landing/README.md
      ============================================================ */
   :root {
-    --bg: #f4f1ea;
-    --card-bg: #ffffff;
-    --ink: #24211c;
-    --muted: #7a756b;
-    --accent: #2e7d5b;
-    --accent-dark: #1f5a40;
-    --marked: #2e7d5b;
-    --marked-text: #ffffff;
-    --free: #e9c46a;
-    --win-glow: #ffd166;
-    --border: #e4dfd3;
-    --shadow: 0 2px 10px rgba(0,0,0,0.08);
+    --page-bg: #f7f7f5;
+    --body-bg: #fdfdfc;
+    --ink: #1a1a18;
+    --muted: #57574f;
+    --hairline: #c9c9c2;
+    --inverse: #fdfdfc;
+    --button-fill: rgba(255, 255, 255, 0.6);
   }
 
   * { box-sizing: border-box; }
 
-  body {
+  html, body {
     margin: 0;
-    min-height: 100vh;
-    background: var(--bg);
-    color: var(--ink);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    display: flex;
-    justify-content: center;
-    padding: 24px 12px 60px;
-  }
-
-  .app {
-    width: 100%;
-    max-width: 560px;
-  }
-
-  header {
-    text-align: center;
-    margin-bottom: 18px;
-  }
-
-  header h1 {
-    margin: 0 0 4px;
-    font-size: 1.6rem;
-    letter-spacing: -0.02em;
-  }
-
-  header .subtitle {
-    color: var(--muted);
-    font-size: 0.9rem;
-  }
-
-  .date-badge {
-    display: inline-block;
-    margin-top: 8px;
-    padding: 4px 12px;
-    background: var(--card-bg);
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    font-size: 0.8rem;
-    color: var(--muted);
+    padding: 0;
+    background: var(--body-bg);
   }
 
   /* ============================================================
-     GRID
+     HERO
      ============================================================ */
-  .board {
-    display: grid;
-    /* --grid-size is set inline by JS to match GRID_SIZE */
-    grid-template-columns: repeat(var(--grid-size), 1fr);
-    gap: 6px;
-    background: var(--card-bg);
-    padding: 10px;
-    border-radius: 14px;
-    box-shadow: var(--shadow);
+  .hero {
+    position: relative;
+    width: 100%;
+    min-height: 100vh;
+    background: var(--page-bg);
+    overflow: hidden;
+    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
   }
 
-  .cell {
+  .hero-image {
+    position: absolute;
+    right: -2vw;
+    bottom: 0;
+    width: 66vw;
+    min-width: 720px;
+    height: auto;
+    mix-blend-mode: multiply;
+    z-index: 2;
+    pointer-events: none;
+    -webkit-mask-image:
+      linear-gradient(to right, transparent 0%, #000 20%),
+      linear-gradient(to bottom, transparent 0%, #000 22%);
+    -webkit-mask-composite: source-in;
+    mask-image:
+      linear-gradient(to right, transparent 0%, #000 20%),
+      linear-gradient(to bottom, transparent 0%, #000 22%);
+    mask-composite: intersect;
+  }
+
+  .text-col {
     position: relative;
-    aspect-ratio: 1 / 1;
+    z-index: 3;
     display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 26px;
+    padding: 15vh 6vw 0 8vw;
+    max-width: 640px;
+  }
+
+  .headline {
+    margin: 0;
+    font-family: "Instrument Serif", Georgia, serif;
+    font-weight: 400;
+    font-size: clamp(52px, 6.6vw, 104px);
+    line-height: 0.98;
+    letter-spacing: -0.015em;
+    color: var(--ink);
+    text-wrap: pretty;
+  }
+
+  .message {
+    margin: 0;
+    font-size: 17px;
+    line-height: 1.5;
+    letter-spacing: 0.01em;
+    color: var(--muted);
+    max-width: 34ch;
+  }
+
+  .cta {
+    margin-top: 6px;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
-    text-align: center;
-    padding: 6px;
-    border-radius: 8px;
-    background: #faf8f3;
-    border: 1px solid var(--border);
-    cursor: pointer;
-    user-select: none;
-    transition: transform 0.12s ease, background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
-    -webkit-tap-highlight-color: transparent;
-  }
-
-  .cell:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 3px 8px rgba(0,0,0,0.08);
-  }
-
-  .cell:active {
-    transform: scale(0.96);
-  }
-
-  .cell .label {
-    font-size: clamp(0.55rem, 2.4vw, 0.78rem);
-    line-height: 1.2;
-    font-weight: 500;
-  }
-
-  .cell.marked {
-    background: var(--marked);
-    color: var(--marked-text);
-    border-color: var(--accent-dark);
-  }
-
-  .cell.free {
-    background: var(--free);
-    border-color: #cda63f;
-    font-weight: 700;
-    color: #4a3a08;
-  }
-
-  .cell.free .label {
-    font-size: clamp(0.6rem, 2.6vw, 0.85rem);
-  }
-
-  .cell.win-line {
-    box-shadow: 0 0 0 3px var(--win-glow), 0 0 14px rgba(255, 209, 102, 0.9);
-    animation: pulse 1.1s ease-in-out infinite;
-  }
-
-  @keyframes pulse {
-    0%, 100% { box-shadow: 0 0 0 3px var(--win-glow), 0 0 10px rgba(255, 209, 102, 0.6); }
-    50% { box-shadow: 0 0 0 5px var(--win-glow), 0 0 20px rgba(255, 209, 102, 1); }
-  }
-
-  /* ============================================================
-     WIN BANNER
-     ============================================================ */
-  .win-banner {
-    display: none;
-    margin-top: 16px;
-    padding: 14px 16px;
-    background: linear-gradient(135deg, var(--accent), var(--accent-dark));
-    color: #fff;
-    border-radius: 12px;
-    text-align: center;
-    font-weight: 700;
-    font-size: 1.05rem;
-    letter-spacing: 0.02em;
-    box-shadow: var(--shadow);
-  }
-
-  .win-banner.show {
-    display: block;
-    animation: pop-in 0.4s ease;
-  }
-
-  @keyframes pop-in {
-    0% { transform: scale(0.85); opacity: 0; }
-    100% { transform: scale(1); opacity: 1; }
-  }
-
-  /* ============================================================
-     CONTROLS / FOOTER
-     ============================================================ */
-  .controls {
-    display: flex;
-    justify-content: center;
-    gap: 10px;
-    margin-top: 16px;
-  }
-
-  button.text-btn {
-    background: none;
-    border: 1px solid var(--border);
-    color: var(--muted);
-    padding: 8px 14px;
-    border-radius: 999px;
-    font-size: 0.82rem;
-    cursor: pointer;
-    transition: background 0.15s ease, color 0.15s ease;
-  }
-
-  button.text-btn:hover {
-    background: var(--card-bg);
+    padding: 17px 34px;
+    border: 1px solid var(--hairline);
+    border-radius: 2px;
+    background: var(--button-fill);
     color: var(--ink);
+    text-decoration: none;
+    font-size: 11.5px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    transition: background 200ms ease, border-color 200ms ease, color 200ms ease;
   }
 
-  footer {
-    text-align: center;
-    margin-top: 24px;
-    font-size: 0.75rem;
-    color: var(--muted);
+  .cta:hover {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: var(--inverse);
   }
 
-  /* Small screens: tighten padding a bit further */
-  @media (max-width: 380px) {
-    .board { gap: 4px; padding: 8px; }
-    .cell { border-radius: 6px; }
+  /* Below ~1100px the photo's 720px floor starts to dominate the layout
+     (per design handoff), so stack the photo full-width beneath the text
+     instead of pinning it to the right edge. */
+  @media (max-width: 1100px) {
+    .hero {
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .text-col {
+      position: static;
+      padding: 10vh 6vw 6vh;
+      max-width: none;
+    }
+
+    .hero-image {
+      position: static;
+      width: 100%;
+      min-width: 0;
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 18%);
+      -webkit-mask-composite: source-in;
+      mask-image: linear-gradient(to bottom, transparent 0%, #000 18%);
+      mask-composite: intersect;
+    }
   }
 </style>
 </head>
 <body>
 
-<div class="app">
-  <header>
-    <h1>🏉 Footy Bingo</h1>
-    <div class="subtitle" id="subtitle">{TEAM_A} vs {TEAM_B}</div>
-    <div class="date-badge" id="dateBadge"></div>
-  </header>
+<div class="hero">
+  <img class="hero-image" src="assets/Balls.png" alt="A pile of sporting balls">
 
-  <div class="board" id="board" role="grid" aria-label="Bingo board"></div>
-
-  <div class="win-banner" id="winBanner">🎉 BINGO! You got a line — nice one.</div>
-
-  <div class="controls">
-    <button class="text-btn" id="clearBtn" type="button">Clear my marks</button>
+  <div class="text-col">
+    <h1 class="headline">footy bingo</h1>
+    <p class="message">Compete with friends. Without the odds.</p>
+    <a class="cta" href="game.html">See games</a>
   </div>
-
-  <footer>
-    Your board is unique to this device and resets fresh each day. Marks are saved locally on this device only.
-  </footer>
 </div>
-
-<script>
-/* =====================================================================
-   CONFIG — edit these to customize the game.
-   ===================================================================== */
-
-// Grid dimensions. Works with any odd number if FREE_SPACE is true
-// (so there's a single center cell), or any size if FREE_SPACE is false.
-const GRID_SIZE = 5;
-
-// Whether the center cell is a free auto-marked space (classic bingo rule).
-// Only applies a true center when GRID_SIZE is odd.
-const FREE_SPACE = true;
-
-// localStorage keys
-const STATE_KEY = "dailyBingo.state.v1";
-const ARCHIVE_KEY = "dailyBingo.archive.v1";
-const DEVICE_ID_KEY = "dailyBingo.deviceId.v1";
-const MATCH_CACHE_KEY = "dailyBingo.lastMatch.v1";
-const ARCHIVE_MAX = 14; // keep this many past days of summary stats
-
-// Single source of truth for fixtures: a static JSON file hosted alongside
-// this page (edit matches.json and push to update it for every device).
-// Expected shape: [{ "date": "YYYY-MM-DD", "teamA": "...", "teamB": "..." }, ...]
-// (extra fields like "time"/"round"/"venue" are ignored by this page but
-// fine to keep in the file for your own reference when editing fixtures).
-const MATCHES_URL = "./matches.json";
-
-// The pool of "things that can happen" phrases. Feel free to add, remove,
-// or edit — just keep at least (GRID_SIZE*GRID_SIZE - freeCellCount) items
-// so there are enough unique phrases to fill a board.
-//
-// Phrases containing {TEAM_A} / {TEAM_B} get the real team names swapped
-// in at board-generation time (see generateBoard), sourced from matches.json.
-const PHRASES = [
-  "{TEAM_A} point",
-  "{TEAM_A} Goal",
-  "{TEAM_A} Free kick",
-  "{TEAM_A} Out on the full",
-  "{TEAM_A} Caught holding the ball",
-  "{TEAM_A} back to back goals",
-  "{TEAM_B} point",
-  "{TEAM_B} Goal",
-  "{TEAM_B} Free kick",
-  "{TEAM_B} Out on the full",
-  "{TEAM_B} Caught holding the ball",
-  "{TEAM_B} back to back goals",
-  "Deliberate is called",
-  "Lasso is called",
-  "Hit the post",
-  "Any player takes a bounce",
-  "50m penalty",
-  "VAR check",
-  "Ball kicked off the ground",
-  "Spoil",
-  "Any player 2+ goals",
-  "Any player 20+ disposals",
-  "Blood rule",
-  "Coach is pictured on screen",
-  "Coach seen on the sidelines"
-];
-
-/* =====================================================================
-   SEEDED RANDOM — same date always produces the same shuffle/board.
-   ===================================================================== */
-
-// Simple string hash (cyrb53) turned into a 32-bit seed.
-function hashStringToSeed(str) {
-  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
-  for (let i = 0; i < str.length; i++) {
-    const ch = str.charCodeAt(i);
-    h1 = Math.imul(h1 ^ ch, 2654435761);
-    h2 = Math.imul(h2 ^ ch, 1597334677);
-  }
-  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
-  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
-  return (h1 >>> 0) ^ (h2 >>> 0);
-}
-
-// Mulberry32 PRNG — deterministic, fast, good enough for shuffling a list.
-function mulberry32(seed) {
-  let a = seed;
-  return function () {
-    a |= 0; a = (a + 0x6D2B79F5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-// Fisher-Yates shuffle driven by a seeded RNG, so it's reproducible.
-function seededShuffle(array, rng) {
-  const arr = array.slice();
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1));
-    [arr[i], arr[j]] = [arr[j], arr[i]];
-  }
-  return arr;
-}
-
-/* =====================================================================
-   DEVICE IDENTITY — each device gets its own persistent random ID, so
-   the same date still produces a different (but stable) board per device.
-   ===================================================================== */
-
-// Get this device's ID from localStorage, generating and saving one on
-// first visit. Because it lives in localStorage, it survives reloads and
-// browser restarts but is unique per browser/device (clearing site data
-// or visiting from a different browser generates a new one).
-function getOrCreateDeviceId() {
-  let id = localStorage.getItem(DEVICE_ID_KEY);
-  if (!id) {
-    id = (crypto.randomUUID && crypto.randomUUID()) ||
-      `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
-    localStorage.setItem(DEVICE_ID_KEY, id);
-  }
-  return id;
-}
-
-/* =====================================================================
-   FIXTURE DATA — fetched from MATCHES_URL so every device shows the same
-   teams for the same day, from one central file you maintain.
-   ===================================================================== */
-
-// Fetch the fixture list. Cache-busted per day so a fixture edit shows up
-// the next time a device rolls over to a new day, not stuck behind a
-// stale browser/CDN cache. Returns null (rather than throwing) on any
-// network/parse failure so the caller can fall back gracefully.
-async function fetchMatches(todayDateKey) {
-  try {
-    const res = await fetch(`${MATCHES_URL}?v=${todayDateKey}`, { cache: "no-store" });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
-    if (!Array.isArray(data)) throw new Error("matches.json must be a JSON array");
-    return data;
-  } catch (e) {
-    console.warn("Footy Bingo: couldn't load matches.json —", e);
-    return null;
-  }
-}
-
-// Pick which match to feature today: an exact date match if one's
-// scheduled, otherwise the nearest upcoming match (per the "next match"
-// fallback rule), otherwise null (nothing left on the fixture list).
-function pickMatch(matches, todayDateKey) {
-  if (!matches || matches.length === 0) return null;
-  const sorted = matches.slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
-  const exact = sorted.find(m => m.date === todayDateKey);
-  if (exact) return exact;
-  return sorted.find(m => m.date > todayDateKey) || null;
-}
-
-// Resolve today's { teamA, teamB }. Falls back to the last successfully
-// resolved match (cached in localStorage) if the fetch fails — e.g. the
-// device is offline — and finally to generic placeholder names if there's
-// no cache either (first-ever visit with no network).
-async function resolveTeams(todayDateKey) {
-  const matches = await fetchMatches(todayDateKey);
-  const match = pickMatch(matches, todayDateKey);
-
-  if (match && match.teamA && match.teamB) {
-    const resolved = { teamA: match.teamA, teamB: match.teamB };
-    localStorage.setItem(MATCH_CACHE_KEY, JSON.stringify(resolved));
-    return resolved;
-  }
-
-  try {
-    const cached = localStorage.getItem(MATCH_CACHE_KEY);
-    if (cached) return JSON.parse(cached);
-  } catch (e) {
-    // Ignore — fall through to generic placeholders below.
-  }
-  return { teamA: "Team A", teamB: "Team B" };
-}
-
-/* =====================================================================
-   DATE / BOARD HELPERS
-   ===================================================================== */
-
-// Local calendar date as YYYY-MM-DD (not UTC), so the board changes at
-// the player's local midnight rather than UTC midnight.
-function todayKey() {
-  const d = new Date();
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
-}
-
-const totalCells = GRID_SIZE * GRID_SIZE;
-const hasCenterFree = FREE_SPACE && GRID_SIZE % 2 === 1;
-const centerIndex = hasCenterFree ? Math.floor(totalCells / 2) : -1;
-const neededPhrases = totalCells - (hasCenterFree ? 1 : 0);
-
-// Build a board for a given day + device: an array of length totalCells,
-// each entry either a phrase string or the literal "FREE" for the center
-// cell. Mixing the device ID into the seed means every device sees a
-// different shuffle of the phrase pool, but the same device always gets
-// the same board back for a given date. teamA/teamB get swapped into any
-// {TEAM_A}/{TEAM_B} placeholders in the chosen phrases.
-function generateBoard(dateKey, deviceId, teamA, teamB) {
-  const seed = hashStringToSeed(`${dateKey}::${deviceId}`);
-  const rng = mulberry32(seed);
-  const shuffled = seededShuffle(PHRASES, rng);
-  const chosen = shuffled.slice(0, neededPhrases).map(phrase =>
-    phrase.replace(/\{TEAM_A\}/g, teamA).replace(/\{TEAM_B\}/g, teamB)
-  );
-
-  const cells = new Array(totalCells);
-  let p = 0;
-  for (let i = 0; i < totalCells; i++) {
-    if (i === centerIndex) {
-      cells[i] = "FREE";
-    } else {
-      cells[i] = chosen[p++];
-    }
-  }
-  return cells;
-}
-
-// All winning lines (rows, columns, both diagonals) as arrays of indices.
-function computeLines() {
-  const lines = [];
-  for (let r = 0; r < GRID_SIZE; r++) {
-    lines.push(Array.from({ length: GRID_SIZE }, (_, c) => r * GRID_SIZE + c));
-  }
-  for (let c = 0; c < GRID_SIZE; c++) {
-    lines.push(Array.from({ length: GRID_SIZE }, (_, r) => r * GRID_SIZE + c));
-  }
-  lines.push(Array.from({ length: GRID_SIZE }, (_, i) => i * GRID_SIZE + i));
-  lines.push(Array.from({ length: GRID_SIZE }, (_, i) => i * GRID_SIZE + (GRID_SIZE - 1 - i)));
-  return lines;
-}
-const LINES = computeLines();
-
-function getWinningLines(marked) {
-  return LINES.filter(line => line.every(idx => marked[idx]));
-}
-
-/* =====================================================================
-   PERSISTENCE
-   ===================================================================== */
-
-function loadState() {
-  try {
-    const raw = localStorage.getItem(STATE_KEY);
-    return raw ? JSON.parse(raw) : null;
-  } catch (e) {
-    return null;
-  }
-}
-
-function saveState(state) {
-  localStorage.setItem(STATE_KEY, JSON.stringify(state));
-}
-
-function archivePreviousDay(oldState) {
-  if (!oldState) return;
-  try {
-    const raw = localStorage.getItem(ARCHIVE_KEY);
-    const archive = raw ? JSON.parse(raw) : [];
-    const markedCount = oldState.marked.filter(Boolean).length;
-    archive.unshift({
-      date: oldState.date,
-      won: getWinningLines(oldState.marked).length > 0,
-      markedCount
-    });
-    localStorage.setItem(ARCHIVE_KEY, JSON.stringify(archive.slice(0, ARCHIVE_MAX)));
-  } catch (e) {
-    // Archiving is best-effort; ignore storage errors.
-  }
-}
-
-// Get today's state, generating a fresh board (and archiving yesterday's)
-// if none exists yet or the stored board is from a previous day. Async
-// because a fresh board needs a fetch of matches.json first; once a day's
-// state is saved, reloading the page doesn't need the network again.
-async function getOrCreateTodayState() {
-  const today = todayKey();
-  const existing = loadState();
-
-  if (existing && existing.date === today) {
-    return existing;
-  }
-
-  if (existing) {
-    archivePreviousDay(existing);
-  }
-
-  const deviceId = getOrCreateDeviceId();
-  const { teamA, teamB } = await resolveTeams(today);
-  const phrases = generateBoard(today, deviceId, teamA, teamB);
-  const marked = new Array(totalCells).fill(false);
-  if (hasCenterFree) marked[centerIndex] = true; // free space starts marked
-
-  const fresh = { date: today, teamA, teamB, phrases, marked };
-  saveState(fresh);
-  return fresh;
-}
-
-/* =====================================================================
-   RENDERING / GAME LOGIC
-   ===================================================================== */
-
-let state; // populated by init() below, once matches.json has resolved
-
-const boardEl = document.getElementById("board");
-const subtitleEl = document.getElementById("subtitle");
-const dateBadgeEl = document.getElementById("dateBadge");
-const winBannerEl = document.getElementById("winBanner");
-const clearBtn = document.getElementById("clearBtn");
-
-boardEl.style.setProperty("--grid-size", GRID_SIZE);
-
-function formatDateForDisplay(dateKey) {
-  const [y, m, d] = dateKey.split("-").map(Number);
-  const date = new Date(y, m - 1, d);
-  return date.toLocaleDateString(undefined, { weekday: "long", year: "numeric", month: "long", day: "numeric" });
-}
-
-function render() {
-  subtitleEl.textContent = `${state.teamA} vs ${state.teamB}`;
-  dateBadgeEl.textContent = formatDateForDisplay(state.date);
-
-  const winningLines = getWinningLines(state.marked);
-  const winningCellSet = new Set(winningLines.flat());
-
-  boardEl.innerHTML = "";
-  state.phrases.forEach((phrase, idx) => {
-    const isFree = phrase === "FREE";
-    const cell = document.createElement("div");
-    cell.className = "cell" + (state.marked[idx] ? " marked" : "") + (isFree ? " free" : "") + (winningCellSet.has(idx) ? " win-line" : "");
-    cell.setAttribute("role", "gridcell");
-    cell.setAttribute("tabindex", "0");
-    cell.setAttribute("aria-pressed", String(!!state.marked[idx]));
-
-    const label = document.createElement("span");
-    label.className = "label";
-    label.textContent = isFree ? "FREE" : phrase;
-    cell.appendChild(label);
-
-    if (!isFree) {
-      cell.addEventListener("click", () => toggleCell(idx));
-      cell.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          toggleCell(idx);
-        }
-      });
-    }
-
-    boardEl.appendChild(cell);
-  });
-
-  winBannerEl.classList.toggle("show", winningLines.length > 0);
-}
-
-function toggleCell(idx) {
-  const wasWinning = getWinningLines(state.marked).length > 0;
-  state.marked[idx] = !state.marked[idx];
-  saveState(state);
-  render();
-
-  const isWinningNow = getWinningLines(state.marked).length > 0;
-  if (isWinningNow && !wasWinning) {
-    winBannerEl.classList.remove("show");
-    // Force reflow so the pop-in animation replays.
-    void winBannerEl.offsetWidth;
-    winBannerEl.classList.add("show");
-  }
-}
-
-clearBtn.addEventListener("click", () => {
-  state.marked = new Array(totalCells).fill(false);
-  if (hasCenterFree) state.marked[centerIndex] = true;
-  saveState(state);
-  render();
-});
-
-async function init() {
-  state = await getOrCreateTodayState();
-  render();
-}
-init();
-
-// If the page is left open across midnight, refresh to today's board
-// once the local date actually changes, without needing a reload.
-setInterval(async () => {
-  const today = todayKey();
-  if (state && state.date !== today) {
-    state = await getOrCreateTodayState();
-    render();
-  }
-}, 60 * 1000);
-</script>
 
 </body>
 </html>
