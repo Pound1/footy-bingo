@@ -213,7 +213,7 @@
 <div class="app">
   <header>
     <h1>🏉 Footy Bingo</h1>
-    <div class="subtitle">{TEAM_A} vs {TEAM_B}</div>
+    <div class="subtitle" id="subtitle">{TEAM_A} vs {TEAM_B}</div>
     <div class="date-badge" id="dateBadge"></div>
   </header>
 
@@ -247,16 +247,22 @@ const FREE_SPACE = true;
 const STATE_KEY = "dailyBingo.state.v1";
 const ARCHIVE_KEY = "dailyBingo.archive.v1";
 const DEVICE_ID_KEY = "dailyBingo.deviceId.v1";
+const MATCH_CACHE_KEY = "dailyBingo.lastMatch.v1";
 const ARCHIVE_MAX = 14; // keep this many past days of summary stats
+
+// Single source of truth for fixtures: a static JSON file hosted alongside
+// this page (edit matches.json and push to update it for every device).
+// Expected shape: [{ "date": "YYYY-MM-DD", "teamA": "...", "teamB": "..." }, ...]
+// (extra fields like "time"/"round"/"venue" are ignored by this page but
+// fine to keep in the file for your own reference when editing fixtures).
+const MATCHES_URL = "./matches.json";
 
 // The pool of "things that can happen" phrases. Feel free to add, remove,
 // or edit — just keep at least (GRID_SIZE*GRID_SIZE - freeCellCount) items
 // so there are enough unique phrases to fill a board.
 //
-// Phrases containing {TEAM_A} / {TEAM_B} are placeholders for a future
-// "enter your team names" feature. For now they render literally — swap
-// them out (or add a substitution step before generateBoard()) once that
-// feature exists.
+// Phrases containing {TEAM_A} / {TEAM_B} get the real team names swapped
+// in at board-generation time (see generateBoard), sourced from matches.json.
 const PHRASES = [
   "{TEAM_A} point",
   "{TEAM_A} Goal",
@@ -343,6 +349,62 @@ function getOrCreateDeviceId() {
 }
 
 /* =====================================================================
+   FIXTURE DATA — fetched from MATCHES_URL so every device shows the same
+   teams for the same day, from one central file you maintain.
+   ===================================================================== */
+
+// Fetch the fixture list. Cache-busted per day so a fixture edit shows up
+// the next time a device rolls over to a new day, not stuck behind a
+// stale browser/CDN cache. Returns null (rather than throwing) on any
+// network/parse failure so the caller can fall back gracefully.
+async function fetchMatches(todayDateKey) {
+  try {
+    const res = await fetch(`${MATCHES_URL}?v=${todayDateKey}`, { cache: "no-store" });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    if (!Array.isArray(data)) throw new Error("matches.json must be a JSON array");
+    return data;
+  } catch (e) {
+    console.warn("Footy Bingo: couldn't load matches.json —", e);
+    return null;
+  }
+}
+
+// Pick which match to feature today: an exact date match if one's
+// scheduled, otherwise the nearest upcoming match (per the "next match"
+// fallback rule), otherwise null (nothing left on the fixture list).
+function pickMatch(matches, todayDateKey) {
+  if (!matches || matches.length === 0) return null;
+  const sorted = matches.slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const exact = sorted.find(m => m.date === todayDateKey);
+  if (exact) return exact;
+  return sorted.find(m => m.date > todayDateKey) || null;
+}
+
+// Resolve today's { teamA, teamB }. Falls back to the last successfully
+// resolved match (cached in localStorage) if the fetch fails — e.g. the
+// device is offline — and finally to generic placeholder names if there's
+// no cache either (first-ever visit with no network).
+async function resolveTeams(todayDateKey) {
+  const matches = await fetchMatches(todayDateKey);
+  const match = pickMatch(matches, todayDateKey);
+
+  if (match && match.teamA && match.teamB) {
+    const resolved = { teamA: match.teamA, teamB: match.teamB };
+    localStorage.setItem(MATCH_CACHE_KEY, JSON.stringify(resolved));
+    return resolved;
+  }
+
+  try {
+    const cached = localStorage.getItem(MATCH_CACHE_KEY);
+    if (cached) return JSON.parse(cached);
+  } catch (e) {
+    // Ignore — fall through to generic placeholders below.
+  }
+  return { teamA: "Team A", teamB: "Team B" };
+}
+
+/* =====================================================================
    DATE / BOARD HELPERS
    ===================================================================== */
 
@@ -365,12 +427,15 @@ const neededPhrases = totalCells - (hasCenterFree ? 1 : 0);
 // each entry either a phrase string or the literal "FREE" for the center
 // cell. Mixing the device ID into the seed means every device sees a
 // different shuffle of the phrase pool, but the same device always gets
-// the same board back for a given date.
-function generateBoard(dateKey, deviceId) {
+// the same board back for a given date. teamA/teamB get swapped into any
+// {TEAM_A}/{TEAM_B} placeholders in the chosen phrases.
+function generateBoard(dateKey, deviceId, teamA, teamB) {
   const seed = hashStringToSeed(`${dateKey}::${deviceId}`);
   const rng = mulberry32(seed);
   const shuffled = seededShuffle(PHRASES, rng);
-  const chosen = shuffled.slice(0, neededPhrases);
+  const chosen = shuffled.slice(0, neededPhrases).map(phrase =>
+    phrase.replace(/\{TEAM_A\}/g, teamA).replace(/\{TEAM_B\}/g, teamB)
+  );
 
   const cells = new Array(totalCells);
   let p = 0;
@@ -438,8 +503,10 @@ function archivePreviousDay(oldState) {
 }
 
 // Get today's state, generating a fresh board (and archiving yesterday's)
-// if none exists yet or the stored board is from a previous day.
-function getOrCreateTodayState() {
+// if none exists yet or the stored board is from a previous day. Async
+// because a fresh board needs a fetch of matches.json first; once a day's
+// state is saved, reloading the page doesn't need the network again.
+async function getOrCreateTodayState() {
   const today = todayKey();
   const existing = loadState();
 
@@ -452,11 +519,12 @@ function getOrCreateTodayState() {
   }
 
   const deviceId = getOrCreateDeviceId();
-  const phrases = generateBoard(today, deviceId);
+  const { teamA, teamB } = await resolveTeams(today);
+  const phrases = generateBoard(today, deviceId, teamA, teamB);
   const marked = new Array(totalCells).fill(false);
   if (hasCenterFree) marked[centerIndex] = true; // free space starts marked
 
-  const fresh = { date: today, phrases, marked };
+  const fresh = { date: today, teamA, teamB, phrases, marked };
   saveState(fresh);
   return fresh;
 }
@@ -465,9 +533,10 @@ function getOrCreateTodayState() {
    RENDERING / GAME LOGIC
    ===================================================================== */
 
-let state = getOrCreateTodayState();
+let state; // populated by init() below, once matches.json has resolved
 
 const boardEl = document.getElementById("board");
+const subtitleEl = document.getElementById("subtitle");
 const dateBadgeEl = document.getElementById("dateBadge");
 const winBannerEl = document.getElementById("winBanner");
 const clearBtn = document.getElementById("clearBtn");
@@ -481,6 +550,7 @@ function formatDateForDisplay(dateKey) {
 }
 
 function render() {
+  subtitleEl.textContent = `${state.teamA} vs ${state.teamB}`;
   dateBadgeEl.textContent = formatDateForDisplay(state.date);
 
   const winningLines = getWinningLines(state.marked);
@@ -538,14 +608,18 @@ clearBtn.addEventListener("click", () => {
   render();
 });
 
-render();
+async function init() {
+  state = await getOrCreateTodayState();
+  render();
+}
+init();
 
 // If the page is left open across midnight, refresh to today's board
 // once the local date actually changes, without needing a reload.
-setInterval(() => {
+setInterval(async () => {
   const today = todayKey();
-  if (state.date !== today) {
-    state = getOrCreateTodayState();
+  if (state && state.date !== today) {
+    state = await getOrCreateTodayState();
     render();
   }
 }, 60 * 1000);

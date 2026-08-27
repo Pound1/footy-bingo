@@ -1,0 +1,6 @@
+[
+  { "date": "2026-08-28", "time": "19:40", "teamA": "Western Bulldogs", "teamB": "Collingwood", "round": "Wildcard Finals", "venue": "M.C.G." },
+  { "date": "2026-08-29", "time": "19:35", "teamA": "Melbourne", "teamB": "Carlton", "round": "Wildcard Finals", "venue": "M.C.G." },
+  { "date": "2026-09-03", "time": "20:10", "teamA": "Fremantle", "teamB": "Hawthorn", "round": "Finals Week 1", "venue": "Perth Stadium" },
+  { "date": "2026-09-05", "time": "15:15", "teamA": "Sydney", "teamB": "Brisbane Lions", "round": "Finals Week 1", "venue": "S.C.G." }
+]
